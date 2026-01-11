@@ -1,43 +1,50 @@
 <?php
 session_start();
-if (!isset($_SESSION['username']) || $_SESSION['role'] !== 'pelanggan') {
-    echo "Akses ditolak.";
-    exit();
-}
-
 include "../koneksi.php";
+
+// proteksi login
+if (!isset($_SESSION['id']) || $_SESSION['role'] !== 'pelanggan') {
+    die("Akses ditolak");
+}
 
 $nama = trim($_POST['nama']);
 $file = $_FILES['foto'];
 
-if ($file['error'] != 0) {
-    echo "<script>alert('Upload error'); window.location='index.php';</script>";
-    exit();
+// validasi upload
+if ($file['error'] !== 0) {
+    die("Upload error");
 }
 
-// batas ukuran 2MB
-if ($file['size'] > 2*1024*1024) {
-    echo "<script>alert('Ukuran file maksimal 2MB!'); window.location='index.php';</script>";
-    exit();
+if ($file['size'] > 2 * 1024 * 1024) {
+    die("File terlalu besar");
 }
 
 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 $allowed = ['jpg','jpeg','png','gif'];
 
 if (!in_array($ext, $allowed)) {
-    echo "<script>alert('Format tidak diizinkan!'); window.location='index.php';</script>";
-    exit();
+    die("Format tidak diizinkan");
 }
 
+// simpan file
 $newName = time() . "_" . uniqid() . "." . $ext;
-$target = "../gambar/" . $newName;
+$target  = "../gambar/" . $newName;
 
-move_uploaded_file($file['tmp_name'], $target);
+if (!move_uploaded_file($file['tmp_name'], $target)) {
+    die("Gagal menyimpan file");
+}
 
-// simpan database
-$stmt = $mysqli->prepare("INSERT INTO galeri (nama, foto) VALUES (?,?)");
-$stmt->bind_param("ss", $nama, $newName);
+// simpan DB
+$stmt = $mysqli->prepare(
+    "INSERT INTO upload_foto (user_id, nama_gambar, file_gambar)
+     VALUES (?, ?, ?)"
+);
+$stmt->bind_param(
+    "iss",
+    $_SESSION['id'],
+    $nama,
+    $newName
+);
 $stmt->execute();
 
-echo "<script>alert('Upload berhasil!'); window.location='index.php';</script>";
-?>
+echo "UPLOAD BERHASIL";
